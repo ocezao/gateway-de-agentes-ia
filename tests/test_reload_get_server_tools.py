@@ -7,12 +7,10 @@ the get_server_tools function immediately reflects the new policy rules.
 import pytest
 from unittest.mock import AsyncMock, Mock
 
-from src.gateway import initialize_gateway, get_server_tools as get_server_tools_tool
+from src.gateway import initialize_gateway, get_server_tools
 from src.policy import PolicyEngine
 from src.proxy import ProxyManager
 
-# Extract the actual function from FastMCP's FunctionTool wrapper
-get_server_tools = get_server_tools_tool.fn
 
 
 class MockTool:

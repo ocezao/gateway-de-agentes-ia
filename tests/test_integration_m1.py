@@ -27,9 +27,9 @@ import pytest
 from src.gateway import (
     gateway,
     initialize_gateway,
-    list_servers as list_servers_tool,
-    get_server_tools as get_server_tools_tool,
-    execute_tool as execute_tool_tool
+    list_servers,
+    get_server_tools,
+    execute_tool
 )
 from src.policy import PolicyEngine
 from src.proxy import ProxyManager
@@ -37,10 +37,6 @@ from src.metrics import MetricsCollector
 from src.middleware import AgentAccessControl
 from fastmcp.exceptions import ToolError
 
-# Extract the actual functions from FastMCP's FunctionTool wrapper
-list_servers = list_servers_tool.fn
-get_server_tools = get_server_tools_tool.fn
-execute_tool = execute_tool_tool.fn
 
 
 # ============================================================================

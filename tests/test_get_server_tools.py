@@ -7,12 +7,10 @@ discover and retrieve filtered tool definitions from downstream MCP servers.
 import pytest
 from unittest.mock import AsyncMock, Mock
 
-from src.gateway import initialize_gateway, get_server_tools as get_server_tools_tool, _matches_pattern, _estimate_tool_tokens
+from src.gateway import initialize_gateway, get_server_tools, _matches_pattern, _estimate_tool_tokens
 from src.policy import PolicyEngine
 from src.proxy import ProxyManager
 
-# Extract the actual function from FastMCP's FunctionTool wrapper
-get_server_tools = get_server_tools_tool.fn
 
 
 # Mock tool class to simulate FastMCP Tool objects

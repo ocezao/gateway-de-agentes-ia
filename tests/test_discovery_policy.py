@@ -23,11 +23,11 @@ async def test_discovery_applies_exclusions_before_returning_metadata(grant):
         "fiscal": {"command": "financeiro"},
     }
     initialize_gateway(PolicyEngine(rules), {}, proxy)
-    result = await list_servers.fn(agent_id="leitor", include_metadata=True)
+    result = await list_servers(agent_id="leitor", include_metadata=True)
     assert [server["name"] for server in result] == ["dados-publicos"]
-    assert await list_servers.fn(agent_id="desconhecido") == []
+    assert await list_servers(agent_id="desconhecido") == []
     with pytest.raises(ToolError, match="cannot access"):
-        await execute_tool.fn(agent_id="leitor", server="dados-rh", tool="ler", args={})
+        await execute_tool(agent_id="leitor", server="dados-rh", tool="ler", args={})
     proxy.call_tool.assert_not_called()
 
 
@@ -37,8 +37,8 @@ async def test_discovery_reflects_inventory_changes():
     proxy.get_servers_config.side_effect = [{}, {"base-nova": {"command": "local"}}]
     rules = {"agents": {"leitor": {"allow": {"servers": ["base-*"]}}}}
     initialize_gateway(PolicyEngine(rules), {}, proxy)
-    assert await list_servers.fn(agent_id="leitor") == []
-    assert (await list_servers.fn(agent_id="leitor"))[0]["name"] == "base-nova"
+    assert await list_servers(agent_id="leitor") == []
+    assert (await list_servers(agent_id="leitor"))[0]["name"] == "base-nova"
 
 
 @pytest.mark.parametrize("deny", ["ler_*", "ler_?", "ler_[abc]", "ler_[!z]"])
@@ -65,3 +65,30 @@ def test_implicit_and_pattern_permissions_are_explained():
         assert engine.can_access_tool("ana", server, tool)
         assert expected in engine.get_policy_decision_reason("ana", server, tool)
     assert not engine.can_access_tool("ana", "dados", "ler_ab")
+
+
+@pytest.mark.asyncio
+async def test_discovery_via_in_memory_mcp():
+    from fastmcp import Client
+    from src.gateway import gateway
+
+    rules = {"agents": {"ana": {
+        "allow": {"servers": ["dados-*"]},
+        "deny": {"servers": ["dados-rh"]},
+    }}}
+    proxy = Mock()
+    proxy.get_servers_config.return_value = {
+        "dados-publicos": {"command": "local"},
+        "dados-rh": {"command": "restrito"},
+    }
+    initialize_gateway(PolicyEngine(rules), {}, proxy)
+    async with Client(gateway) as client:
+        tools = {item.name for item in await client.list_tools()}
+        assert {"list_servers", "get_server_tools", "execute_tool"} <= tools
+        result = await client.call_tool("list_servers", {"agent_id": "ana"})
+        assert [item["name"] for item in result.data] == ["dados-publicos"]
+        with pytest.raises(ToolError, match="cannot access"):
+            await client.call_tool("execute_tool", {
+                "agent_id": "ana", "server": "dados-rh", "tool": "ler", "args": {},
+            })
+    proxy.call_tool.assert_not_called()
