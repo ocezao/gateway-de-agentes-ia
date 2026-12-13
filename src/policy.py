@@ -129,54 +129,27 @@ class PolicyEngine:
 
             agent_rules = self.agents[agent_id]
 
-            # Get tool rules for this server
-            deny_tools = agent_rules.get("deny", {}).get("tools", {}).get(server, [])
-            allow_tools = agent_rules.get("allow", {}).get("tools", {}).get(server, [])
+            return self._tool_decision(agent_rules, agent_id, server, tool)[0]
 
-            # Separate explicit rules from wildcard patterns
-            explicit_deny = []
-            wildcard_deny = []
-            explicit_allow = []
-            wildcard_allow = []
-
-            for rule in deny_tools:
-                if "*" in rule:
-                    wildcard_deny.append(rule)
-                else:
-                    explicit_deny.append(rule)
-
-            for rule in allow_tools:
-                if "*" in rule:
-                    wildcard_allow.append(rule)
-                else:
-                    explicit_allow.append(rule)
-
-            # Apply precedence order (CRITICAL - DO NOT CHANGE)
-
-            # 1. Explicit deny rules
-            if tool in explicit_deny:
-                return False
-
-            # 2. Wildcard deny rules
-            for pattern in wildcard_deny:
+    def _tool_decision(self, rules: dict, agent: str, server: str, tool: str) -> tuple[bool, str]:
+        """Resolve both the outcome and its explanation under the caller's lock."""
+        subject = f"Tool '{tool}'"
+        context = f"for agent '{agent}' on server '{server}'"
+        allowed_tools = rules.get("allow", {}).get("tools", {})
+        for allowed, action, entries in (
+            (False, "denied", rules.get("deny", {}).get("tools", {})),
+            (True, "allowed", allowed_tools),
+        ):
+            patterns = entries.get(server, [])
+            if tool in patterns:
+                return allowed, f"{subject} explicitly {action} {context}"
+            for pattern in patterns:
                 if self._matches_pattern(tool, pattern):
-                    return False
+                    return allowed, f"{subject} {action} by pattern '{pattern}' {context}"
 
-            # 3. Explicit allow rules
-            if tool in explicit_allow:
-                return True
-
-            # 4. Wildcard allow rules
-            for pattern in wildcard_allow:
-                if self._matches_pattern(tool, pattern):
-                    return True
-
-            # 5. Implicit grant - if server allowed but no tool rules specified
-            if server not in agent_rules.get("allow", {}).get("tools", {}):
-                return True
-
-            # 6. Default policy - if no rules match, deny
-            return False
+        if server not in allowed_tools:
+            return True, f"{subject} implicitly allowed {context}"
+        return False, f"{subject} not in allowed list {context}"
 
     def get_allowed_servers(self, agent_id: str) -> list[str]:
         """Get list of servers this agent can access.
@@ -328,30 +301,7 @@ class PolicyEngine:
             if tool is None:
                 return server_allow_reason
 
-            # Check tool access
-            deny_tools = agent_rules.get("deny", {}).get("tools", {}).get(server, [])
-            allow_tools = agent_rules.get("allow", {}).get("tools", {}).get(server, [])
-
-            # Check explicit tool deny
-            if tool in deny_tools:
-                return f"Tool '{tool}' explicitly denied for agent '{agent_id}' on server '{server}'"
-
-            # Check explicit tool allow
-            if tool in allow_tools:
-                return f"Tool '{tool}' explicitly allowed for agent '{agent_id}' on server '{server}'"
-
-            # Check wildcard deny patterns
-            for pattern in deny_tools:
-                if "*" in pattern and self._matches_pattern(tool, pattern):
-                    return f"Tool '{tool}' denied by pattern '{pattern}' for agent '{agent_id}' on server '{server}'"
-
-            # Check wildcard allow patterns
-            for pattern in allow_tools:
-                if "*" in pattern and self._matches_pattern(tool, pattern):
-                    return f"Tool '{tool}' allowed by pattern '{pattern}' for agent '{agent_id}' on server '{server}'"
-
-            # No matching rule
-            return f"Tool '{tool}' not in allowed list for agent '{agent_id}' on server '{server}'"
+            return self._tool_decision(agent_rules, agent_id, server, tool)[1]
 
     def _matches_pattern(self, name: str, pattern: str) -> bool:
         """Check if name matches wildcard pattern.

@@ -39,3 +39,29 @@ async def test_discovery_reflects_inventory_changes():
     initialize_gateway(PolicyEngine(rules), {}, proxy)
     assert await list_servers.fn(agent_id="leitor") == []
     assert (await list_servers.fn(agent_id="leitor"))[0]["name"] == "base-nova"
+
+
+@pytest.mark.parametrize("deny", ["ler_*", "ler_?", "ler_[abc]", "ler_[!z]"])
+def test_denial_and_diagnostic_agree_even_with_exact_allow(deny):
+    rules = {"agents": {"ana": {
+        "allow": {"servers": ["dados"], "tools": {"dados": ["ler_a"]}},
+        "deny": {"tools": {"dados": [deny]}},
+    }}}
+    engine = PolicyEngine(rules)
+    assert not engine.can_access_tool("ana", "dados", "ler_a")
+    reason = engine.get_policy_decision_reason("ana", "dados", "ler_a")
+    assert f"denied by pattern '{deny}'" in reason
+
+
+def test_implicit_and_pattern_permissions_are_explained():
+    rules = {"agents": {"ana": {"allow": {
+        "servers": ["dados", "publico"], "tools": {"dados": ["ler_?"]},
+    }}}}
+    engine = PolicyEngine(rules)
+    for server, tool, expected in [
+        ("dados", "ler_a", "allowed by pattern"),
+        ("publico", "ler_ab", "implicitly allowed"),
+    ]:
+        assert engine.can_access_tool("ana", server, tool)
+        assert expected in engine.get_policy_decision_reason("ana", server, tool)
+    assert not engine.can_access_tool("ana", "dados", "ler_ab")
