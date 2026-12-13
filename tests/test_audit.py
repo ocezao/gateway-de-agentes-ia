@@ -167,27 +167,12 @@ class TestAuditLogger:
 
     def test_graceful_error_handling(self, tmp_path, capsys):
         """Test that logging errors don't crash the application."""
-        # Create a read-only directory to trigger write error
-        log_dir = tmp_path / "readonly"
-        log_dir.mkdir()
-        log_file = log_dir / "audit.jsonl"
+        from unittest.mock import patch
 
-        # Make directory read-only after creation (Unix-like systems)
-        try:
-            log_dir.chmod(0o444)
-
-            logger = AuditLogger(str(log_file))
-
-            # This should not raise an exception, but log to stderr
+        logger = AuditLogger(str(tmp_path / "audit.jsonl"))
+        with patch("builtins.open", side_effect=PermissionError("read-only")):
             logger.log("test", "test_op", "ALLOW", 10.0)
-
-            # Verify warning was written to stderr
-            captured = capsys.readouterr()
-            assert "WARNING" in captured.err or "Failed to write audit log" in captured.err or len(captured.err) > 0
-
-        finally:
-            # Restore permissions for cleanup
-            log_dir.chmod(0o755)
+        assert "Failed to write audit log" in capsys.readouterr().err
 
     def test_multiple_log_entries_no_corruption(self, tmp_path):
         """Test that multiple rapid log entries don't corrupt the file."""
@@ -456,6 +441,7 @@ class TestEdgeCases:
     def test_path_with_tilde_expansion(self, tmp_path, monkeypatch):
         """Test that tilde in path is expanded."""
         monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
 
         logger = AuditLogger("~/audit.jsonl")
         logger.log("test", "test_op", "ALLOW", 10.0)

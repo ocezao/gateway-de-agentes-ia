@@ -555,12 +555,11 @@ class TestGetConfigPath:
         result = get_config_path("NONEXISTENT_VAR", "./default.json")
         assert "default.json" in result
 
-    def test_path_expansion(self, monkeypatch):
-        """Test that paths are expanded (~ and relative)."""
-        monkeypatch.setenv("HOME", "/home/testuser")
+    def test_path_expansion(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
         result = get_config_path("NONEXISTENT", "~/config.json")
-        assert result.startswith("/")
-        assert "testuser" in result or "Users" in result or "home" in result
+        assert Path(result) == tmp_path / "config.json"
 
 
 class TestGatewayDefaultAgent:

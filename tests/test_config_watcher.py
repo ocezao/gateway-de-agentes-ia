@@ -1144,8 +1144,13 @@ class TestConfigWatcherEdgeCases:
         link_mcp = tmp_path / "mcp.json"
         link_rules = tmp_path / "rules.json"
 
-        link_mcp.symlink_to(actual_mcp)
-        link_rules.symlink_to(actual_rules)
+        try:
+            link_mcp.symlink_to(actual_mcp)
+            link_rules.symlink_to(actual_rules)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                pytest.skip("Windows requer privilégio para links simbólicos")
+            raise
 
         callback_calls = []
 

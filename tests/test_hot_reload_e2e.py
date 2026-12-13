@@ -602,11 +602,15 @@ class TestGetGatewayStatusTool:
                 }
             }
 
+        from unittest.mock import Mock
+        proxy = Mock()
+        proxy.get_all_servers.return_value = list(mcp_config["mcpServers"])
+
         # Initialize gateway with debug mode enabled to access get_gateway_status
         initialize_gateway(
             policy_engine=engine,
             mcp_config=mcp_config,
-            proxy_manager=None,  # Not needed for this test
+            proxy_manager=proxy,
             check_config_changes_fn=None,
             get_reload_status_fn=mock_get_reload_status,
             debug_mode=True

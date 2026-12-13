@@ -218,9 +218,11 @@ def mock_tool_definitions():
 
 
 @pytest.fixture
-def mock_proxy_manager(mock_tool_definitions):
+def mock_proxy_manager(mock_tool_definitions, mcp_config):
     """Create a mock ProxyManager with pre-configured tool responses."""
     manager = Mock(spec=ProxyManager)
+
+    manager.get_servers_config.return_value = mcp_config["mcpServers"]
 
     # Mock list_tools to return tool definitions by server
     async def list_tools_impl(server_name: str):
