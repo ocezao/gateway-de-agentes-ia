@@ -26,21 +26,9 @@ logging.basicConfig(
     stream=sys.stderr
 )
 
-# Add file-based debug logging for MCP Inspector scenarios
-# (Inspector captures stdout/stderr, so we need a separate log file)
-debug_log_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'gateway-debug.log')
-debug_handler = logging.FileHandler(debug_log_path, mode='w')  # Overwrite on each start
-debug_handler.setLevel(logging.DEBUG)
-debug_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-debug_handler.setFormatter(debug_formatter)
-
-# Add to root logger
-root_logger = logging.getLogger()
-root_logger.addHandler(debug_handler)
-root_logger.setLevel(logging.DEBUG)
-
+# Keep the default log level at INFO and use stderr for MCP stdio.
 logger = logging.getLogger(__name__)
-logger.debug(f"Debug logging initialized - writing to: {debug_log_path}")
+
 
 # Module-level storage for components (needed by reload callbacks)
 _mcp_config_path: str = ""
@@ -311,7 +299,7 @@ def parse_args() -> argparse.Namespace:
         Parsed command line arguments including debug flag
     """
     parser = argparse.ArgumentParser(
-        description="Agent MCP Gateway - Policy-based proxy for MCP servers",
+        description="Gateway de agentes de IA com políticas de acesso a servidores MCP",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
@@ -410,6 +398,9 @@ def main():
     # Check for debug mode from environment variable or CLI argument
     # CLI argument takes precedence over environment variable
     debug_mode = args.debug or os.getenv("GATEWAY_DEBUG", "").lower() in ("true", "1", "yes")
+
+    if debug_mode:
+        logging.getLogger().setLevel(logging.DEBUG)
 
     try:
         # Get configuration file paths from environment or use defaults

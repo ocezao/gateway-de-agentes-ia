@@ -180,22 +180,15 @@ async def list_servers(
     if not proxy_manager:
         raise RuntimeError("ProxyManager not initialized in gateway state")
 
-    # Get servers this agent can access
-    allowed_servers = policy_engine.get_allowed_servers(agent_id)
-
     # Get current server list from ProxyManager (reflects hot-reload changes)
     all_servers = proxy_manager.get_servers_config()
 
     # Build response
     server_list = []
 
-    # Handle wildcard access
-    if allowed_servers == ["*"]:
-        # Agent has wildcard access - return all servers
-        allowed_servers = list(all_servers.keys())
-
-    for server_name in allowed_servers:
-        if server_name in all_servers:
+    # Evaluate the live inventory, including glob grants and explicit exclusions.
+    for server_name in all_servers:
+        if policy_engine.can_access_server(agent_id, server_name):
             server_config = all_servers[server_name]
 
             # Determine transport type
@@ -246,7 +239,7 @@ def _matches_pattern(tool_name: str, pattern: str) -> bool:
         >>> _matches_pattern("list_items", "*_items")
         True
     """
-    return fnmatch.fnmatch(tool_name, pattern)
+    return fnmatch.fnmatchcase(tool_name, pattern)
 
 
 def _estimate_tool_tokens(tool: Any) -> int:

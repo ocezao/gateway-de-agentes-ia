@@ -172,7 +172,7 @@ class PolicyEngine:
                     return True
 
             # 5. Implicit grant - if server allowed but no tool rules specified
-            if not allow_tools:
+            if server not in agent_rules.get("allow", {}).get("tools", {}):
                 return True
 
             # 6. Default policy - if no rules match, deny
@@ -369,7 +369,7 @@ class PolicyEngine:
         Returns:
             True if name matches pattern
         """
-        return fnmatch.fnmatch(name, pattern)
+        return fnmatch.fnmatchcase(name, pattern)
 
     def _compute_rule_diff(self, old_rules: dict, new_rules: dict) -> dict[str, list[str]]:
         """Compute differences between old and new rules.
